@@ -6,19 +6,27 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import { FirebaseSetupGuide } from '@/components/firebase-setup-guide';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { firebaseError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Show Firebase setup guide if domain is not authorized
+  if (firebaseError === 'unauthorized-domain') {
+    return <FirebaseSetupGuide />;
+  }
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +50,13 @@ export default function LoginPage() {
       }
     } catch (error: any) {
       console.error('[v0] Login error:', error);
-      toast.error(error.message || 'Failed to sign in');
+      if (error.code === 'auth/unauthorized-domain') {
+        toast.error('Please authorize this domain in Firebase Console');
+      } else if (error.code === 'auth/invalid-credential') {
+        toast.error('Invalid email or password');
+      } else {
+        toast.error(error.message || 'Failed to sign in');
+      }
     } finally {
       setLoading(false);
     }
@@ -68,7 +82,13 @@ export default function LoginPage() {
       }
     } catch (error: any) {
       console.error('[v0] Google login error:', error);
-      toast.error(error.message || 'Failed to sign in with Google');
+      if (error.code === 'auth/unauthorized-domain') {
+        toast.error('Please authorize this domain in Firebase Console');
+      } else if (error.code === 'auth/popup-closed-by-user') {
+        toast.error('Sign in cancelled');
+      } else {
+        toast.error(error.message || 'Failed to sign in with Google');
+      }
     } finally {
       setLoading(false);
     }

@@ -9,6 +9,7 @@ interface AuthContextType {
   user: FirebaseUser | null;
   dbUser: User | null;
   loading: boolean;
+  firebaseError: string | null;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [dbUser, setDbUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [firebaseError, setFirebaseError] = useState<string | null>(null);
 
   const syncUserToBackend = async (firebaseUser: FirebaseUser) => {
     try {
@@ -54,17 +56,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      
-      if (firebaseUser) {
-        await syncUserToBackend(firebaseUser);
-      } else {
-        setDbUser(null);
+    const unsubscribe = onAuthStateChanged(
+      auth, 
+      async (firebaseUser) => {
+        setUser(firebaseUser);
+        
+        if (firebaseUser) {
+          await syncUserToBackend(firebaseUser);
+        } else {
+          setDbUser(null);
+        }
+        
+        setLoading(false);
+      },
+      (error) => {
+        console.error('[v0] Firebase auth error:', error);
+        if (error.code === 'auth/unauthorized-domain') {
+          setFirebaseError('unauthorized-domain');
+        }
+        setLoading(false);
       }
-      
-      setLoading(false);
-    });
+    );
 
     return () => unsubscribe();
   }, []);
@@ -76,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, dbUser, loading, signOut, refreshUser }}>
+    <AuthContext.Provider value={{ user, dbUser, loading, firebaseError, signOut, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
